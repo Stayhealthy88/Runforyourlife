@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="./support.js"></script>
 </head>
 <body>
@@ -11,7 +12,6 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800;900&family=Oswald:wght@500;600;700&display=swap" rel="stylesheet">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <style>
   *{box-sizing:border-box;margin:0;padding:0}
   html,body{height:100%;background:#080000;overflow:hidden}
@@ -120,6 +120,10 @@
         <div style="font-family:'Oswald',sans-serif;font-weight:700;font-size:46px;line-height:1;margin-top:4px;background:linear-gradient(180deg,#ff8c50,#fd6724);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent">NUCLEAR ESCAPE</div>
         <div style="font-size:12.5px;font-weight:700;color:#ADB5BD;margin-top:3px">핵경보 발령 — {{ startTimeText }}초 안에 대피소로</div>
       </div>
+
+      <sc-if value="{{ glError }}" hint-placeholder-val="{{ false }}">
+      <div style="background:rgba(224,49,49,.12);border:1px solid rgba(224,49,49,.5);border-radius:10px;padding:11px 13px;margin-bottom:16px;font-size:12px;font-weight:600;line-height:1.6;color:#ffa8a8">⚠ 3D 그래픽(WebGL)을 시작할 수 없습니다. 브라우저의 하드웨어 가속을 켜거나 Chrome·Edge 등 다른 브라우저에서 다시 시도해 주세요.</div>
+      </sc-if>
 
       <div style="display:flex;gap:6px;background:rgba(255,255,255,.05);border-radius:11px;padding:4px;margin-bottom:18px">
         <div onClick="{{ onTabMain }}" style="flex:1;text-align:center;font-size:12px;font-weight:800;padding:8px;border-radius:8px;cursor:pointer;background:{{ tabMainBg }};color:{{ tabMainCol }}">시작</div>
@@ -252,7 +256,7 @@ class Component extends DCLogic {
     const ACCENTS=['#ffd43b','#fff','#212529','#ff8c50'];
     this.SUITS=SUITS; this.ACCENTS=ACCENTS;
     this.state={
-      screen:'menu', tab:'main', flash:false,
+      screen:'menu', tab:'main', flash:false, glError:false,
       suitColor:SUITS[0], accentColor:ACCENTS[0],
       playerName:'', saved:false,
       timeText:'90', timeLow:false, phase:'room', hasBag:false,
@@ -287,9 +291,10 @@ class Component extends DCLogic {
 
   /* ---------- THREE SETUP ---------- */
   initThree(){
-    const T=window.THREE; const mount=this.mountRef.current; if(!T||!mount||this.g.ren) return;
+    const T=window.THREE; const mount=this.mountRef.current; if(!T||!mount) return false; if(this.g.ren) return true;
     const w=mount.clientWidth||innerWidth, h=mount.clientHeight||innerHeight;
-    const ren=new T.WebGLRenderer({antialias:true}); ren.setPixelRatio(Math.min(2,devicePixelRatio||1)); ren.setSize(w,h);
+    let ren; try{ ren=new T.WebGLRenderer({antialias:true}); }catch(e){ console.error('[NuclearEscape] WebGL init failed:',e); this.handleGlError(); return false; }
+    ren.setPixelRatio(Math.min(2,devicePixelRatio||1)); ren.setSize(w,h);
     ren.domElement.style.cssText='display:block;width:100%;height:100%'; mount.appendChild(ren.domElement);
     const cam=new T.PerspectiveCamera(74,w/h,0.05,800); cam.rotation.order='YXZ';
     this.g.ren=ren; this.g.cam=cam; this.g.ray=new T.Raycaster(); this.g.pos=new T.Vector3(0,1.62,0);
@@ -297,7 +302,9 @@ class Component extends DCLogic {
     this.bindInput(ren.domElement);
     const loop=()=>{ this.g.raf=requestAnimationFrame(loop); this.tick(); if(this.g.scene) ren.render(this.g.scene,cam); };
     this.g.raf=requestAnimationFrame(loop);
+    return true;
   }
+  handleGlError(){ this.g.running=false; this.stopSiren(); if(document.pointerLockElement) document.exitPointerLock&&document.exitPointerLock(); this.setState({screen:'menu',tab:'main',isTown:false,glError:true}); }
   bindInput(el){
     const g=this.g;
     addEventListener('keydown',e=>{ g.keys[e.code]=true; if(e.code==='KeyE'||e.code==='Space'){ this.interact(); } });
@@ -495,9 +502,10 @@ class Component extends DCLogic {
 
   /* ---------- FLOW ---------- */
   startGame(){ const T=(this.props&&this.props.startTime)||90; this.ac();
-    this.setState({screen:'playing',phase:'room',hasBag:false,score:0,prompt:'',isTown:false,distText:'--',arrowRot:0,saved:false,timeText:String(T)});
     this.g.running=false; this.g.time=T; this.g.lastSec=-1; this.g.prevPrompt='-'; this.g.shakeImp=0; this.g.fx=[];
-    if(!this.g.ren) this.initThree(); this.buildRoom(); this.startSiren(); this.g.running=true;
+    if(!this.initThree()) return; // WebGL unavailable — handleGlError already reverted to menu
+    this.setState({screen:'playing',phase:'room',hasBag:false,score:0,prompt:'',isTown:false,distText:'--',arrowRot:0,saved:false,glError:false,timeText:String(T)});
+    this.buildRoom(); this.startSiren(); this.g.running=true;
   }
   win(){ if(!this.g.running) return; this.g.running=false; this.stopSiren(); this.blip(660,0.16); setTimeout(()=>{this.blip(880,0.16);},130); setTimeout(()=>{this.blip(1180,0.3);},260);
     if(document.pointerLockElement) document.exitPointerLock&&document.exitPointerLock();
@@ -527,7 +535,7 @@ class Component extends DCLogic {
     const pType=st.promptType;
     return {
       mountRef:this.mountRef, knobRef:this.knobRef, isMobile:this.isMobile,
-      isMenu:screen==='menu', isPlaying:screen==='playing', isWon:screen==='won', isLost:screen==='lost', flash:st.flash,
+      isMenu:screen==='menu', isPlaying:screen==='playing', isWon:screen==='won', isLost:screen==='lost', flash:st.flash, glError:st.glError,
       isTabMain:st.tab==='main', isTabHow:st.tab==='how', isTabScores:st.tab==='scores',
       tabMainBg:st.tab==='main'?'#fd6724':'transparent', tabMainCol:st.tab==='main'?'#080000':'#ADB5BD',
       tabHowBg:st.tab==='how'?'#fd6724':'transparent', tabHowCol:st.tab==='how'?'#080000':'#ADB5BD',
