@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800;900&family=Oswald:wght@500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;background:#080000;overflow:hidden}
+  @keyframes ringpulse{0%{box-shadow:inset 0 0 90px 10px rgba(224,49,49,.0)}50%{box-shadow:inset 0 0 140px 30px rgba(224,49,49,.42)}100%{box-shadow:inset 0 0 90px 10px rgba(224,49,49,.0)}}
+  @keyframes scan{0%{background-position:0 0}100%{background-position:0 6px}}
+  @keyframes flashfade{0%{opacity:1}100%{opacity:0}}
+  @keyframes blink{0%,100%{opacity:1}50%{opacity:.25}}
+  @keyframes fadein{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+  @keyframes beacon{0%,100%{opacity:.55}50%{opacity:1}}
+</style>
+</helmet>
+<div style="position:fixed;inset:0;background:#080000;font-family:'Noto Sans KR',sans-serif;color:#fff;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent">
+
+  <div ref="{{ mountRef }}" style="position:absolute;inset:0;z-index:0"></div>
+
+  <div style="position:absolute;inset:0;z-index:30;pointer-events:none;mix-blend-mode:overlay;opacity:.5;background:repeating-linear-gradient(0deg,rgba(255,255,255,.05) 0 1px,transparent 1px 3px);animation:scan .6s steps(3) infinite"></div>
+
+  <sc-if value="{{ isPlaying }}" hint-placeholder-val="{{ false }}">
+  <div style="position:absolute;inset:0;z-index:31;pointer-events:none;animation:ringpulse 1.6s ease-in-out infinite"></div>
+  </sc-if>
+
+  <!-- ===== HUD ===== -->
+  <sc-if value="{{ isPlaying }}" hint-placeholder-val="{{ false }}">
+  <div style="position:absolute;inset:0;z-index:40;pointer-events:none">
+
+    <div style="position:absolute;top:0;left:0;right:0;height:34px;display:flex;align-items:center;background:#c94d0f;overflow:hidden">
+      <span style="font-size:10px;font-weight:800;letter-spacing:.18em;background:#E03131;padding:0 10px;height:100%;display:flex;align-items:center;animation:blink 1s steps(1) infinite">LIVE</span>
+      <span style="font-size:12.5px;font-weight:500;padding-left:14px;white-space:nowrap">{{ ticker }}</span>
+    </div>
+
+    <div style="position:absolute;top:50px;left:0;right:0;display:flex;flex-direction:column;align-items:center">
+      <div style="font-size:10px;font-weight:800;letter-spacing:.3em;color:#fd6724">골든타임 카운트다운</div>
+      <div style="font-family:'Oswald',sans-serif;font-weight:700;font-size:84px;line-height:.9;color:{{ timeColor }};text-shadow:0 0 26px {{ timeGlow }}">{{ timeText }}</div>
+    </div>
+
+    <div style="position:absolute;top:60px;left:18px;width:188px;background:rgba(8,0,0,.62);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:13px 14px">
+      <div style="font-size:9px;font-weight:800;letter-spacing:.22em;color:#868E96;margin-bottom:9px">대피 물자</div>
+      <sc-for list="{{ checklist }}" as="c" hint-placeholder-count="5">
+        <div style="display:flex;align-items:center;gap:9px;padding:3px 0">
+          <span style="width:17px;text-align:center;font-size:14px;color:{{ c.col }}">{{ c.mark }}</span>
+          <span style="font-size:13px;font-weight:500;color:{{ c.tcol }}">{{ c.label }}</span>
+          <sc-if value="{{ c.isBonus }}" hint-placeholder-val="{{ false }}"><span style="margin-left:auto;font-size:8px;font-weight:800;letter-spacing:.1em;color:#7048E8">BONUS</span></sc-if>
+        </div>
+      </sc-for>
+    </div>
+
+    <div style="position:absolute;top:60px;right:18px;display:flex;flex-direction:column;align-items:flex-end;gap:8px">
+      <div style="background:rgba(8,0,0,.62);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:9px 14px;text-align:right">
+        <div style="font-size:9px;font-weight:800;letter-spacing:.2em;color:#868E96">SCORE</div>
+        <div style="font-family:'Oswald',sans-serif;font-weight:700;font-size:26px;line-height:1;color:#fff">{{ scoreText }}</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:7px;background:{{ bagBg }};border:1px solid {{ bagBorder }};border-radius:999px;padding:6px 13px">
+        <span style="font-size:14px">🎒</span>
+        <span style="font-size:11px;font-weight:800;letter-spacing:.04em;color:{{ bagText }}">{{ bagLabel }}</span>
+      </div>
+    </div>
+
+    <!-- town navigator -->
+    <sc-if value="{{ isTown }}" hint-placeholder-val="{{ false }}">
+    <div style="position:absolute;top:152px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:4px">
+      <div style="font-size:46px;line-height:1;color:#0CA678;text-shadow:0 0 14px rgba(12,166,120,.7);transform:rotate({{ arrowRot }}deg);transition:transform .15s linear">▲</div>
+      <div style="display:flex;align-items:center;gap:6px;background:rgba(12,166,120,.15);border:1px solid rgba(12,166,120,.5);border-radius:999px;padding:4px 12px">
+        <span style="font-size:11px;font-weight:700;color:#0CA678">대피소</span>
+        <span style="font-family:'Oswald',sans-serif;font-weight:700;font-size:15px;color:#fff">{{ distText }}</span>
+      </div>
+    </div>
+    </sc-if>
+
+    <!-- interaction prompt -->
+    <sc-if value="{{ hasPrompt }}" hint-placeholder-val="{{ false }}">
+    <div style="position:absolute;left:50%;bottom:132px;transform:translateX(-50%);background:rgba(8,0,0,.78);border:1px solid rgba(255,255,255,.18);border-radius:10px;padding:9px 16px;display:flex;align-items:center;gap:9px;animation:fadein .15s">
+      <span style="font-size:10px;font-weight:800;background:#fd6724;color:#080000;border-radius:5px;padding:3px 6px">{{ actKey }}</span>
+      <span style="font-size:13.5px;font-weight:700;color:{{ promptColor }}">{{ prompt }}</span>
+    </div>
+    </sc-if>
+
+    <!-- desktop lock hint -->
+    <sc-if value="{{ showLockHint }}" hint-placeholder-val="{{ false }}">
+    <div style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);text-align:center;background:rgba(8,0,0,.7);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:18px 26px;pointer-events:none">
+      <div style="font-size:15px;font-weight:800;margin-bottom:6px">화면을 클릭해 조준을 시작하세요</div>
+      <div style="font-size:12px;color:#ADB5BD">이동 <b style="color:#fff">WASD</b> · 둘러보기 <b style="color:#fff">마우스</b> · 줍기/상호작용 <b style="color:#fff">E</b></div>
+    </div>
+    </sc-if>
+
+    <!-- crosshair -->
+    <div style="position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:rgba(255,255,255,.5);box-shadow:0 0 0 2px rgba(0,0,0,.4)"></div>
+
+    <!-- mobile controls -->
+    <sc-if value="{{ isMobile }}" hint-placeholder-val="{{ false }}">
+    <div style="position:absolute;left:32px;bottom:32px;width:118px;height:118px;border-radius:50%;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.16);pointer-events:none">
+      <div ref="{{ knobRef }}" style="position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;background:rgba(253,103,36,.55);border:1px solid rgba(255,255,255,.4)"></div>
+    </div>
+    <div onClick="{{ onAction }}" style="position:absolute;right:30px;bottom:46px;width:88px;height:88px;border-radius:50%;background:#fd6724;border:2px solid #ff8c50;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:900;letter-spacing:.05em;color:#080000;pointer-events:auto;box-shadow:0 6px 18px rgba(253,103,36,.5)">줍기 / 행동</div>
+    </sc-if>
+
+  </div>
+  </sc-if>
+
+  <!-- ===== MENU ===== -->
+  <sc-if value="{{ isMenu }}" hint-placeholder-val="{{ true }}">
+  <div style="position:absolute;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 35%,rgba(80,20,8,.55),#080000 70%)">
+    <div style="width:430px;max-width:92vw;max-height:94vh;overflow:auto;background:rgba(12,2,2,.78);backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.1);border-radius:20px;padding:26px 26px 24px;animation:fadein .4s">
+
+      <div style="text-align:center;margin-bottom:18px">
+        <div style="font-size:10px;font-weight:800;letter-spacing:.32em;color:#E03131;animation:blink 1.4s steps(1) infinite">⚠ EMERGENCY EVACUATION</div>
+        <div style="font-family:'Oswald',sans-serif;font-weight:700;font-size:46px;line-height:1;margin-top:4px;background:linear-gradient(180deg,#ff8c50,#fd6724);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent">NUCLEAR ESCAPE</div>
+        <div style="font-size:12.5px;font-weight:700;color:#ADB5BD;margin-top:3px">핵경보 발령 — {{ startTimeText }}초 안에 대피소로</div>
+      </div>
+
+      <div style="display:flex;gap:6px;background:rgba(255,255,255,.05);border-radius:11px;padding:4px;margin-bottom:18px">
+        <div onClick="{{ onTabMain }}" style="flex:1;text-align:center;font-size:12px;font-weight:800;padding:8px;border-radius:8px;cursor:pointer;background:{{ tabMainBg }};color:{{ tabMainCol }}">시작</div>
+        <div onClick="{{ onTabHow }}" style="flex:1;text-align:center;font-size:12px;font-weight:800;padding:8px;border-radius:8px;cursor:pointer;background:{{ tabHowBg }};color:{{ tabHowCol }}">플레이 방법</div>
+        <div onClick="{{ onTabScores }}" style="flex:1;text-align:center;font-size:12px;font-weight:800;padding:8px;border-radius:8px;cursor:pointer;background:{{ tabScoresBg }};color:{{ tabScoresCol }}">기록</div>
+      </div>
+
+      <!-- MAIN -->
+      <sc-if value="{{ isTabMain }}" hint-placeholder-val="{{ true }}">
+      <div>
+        <div style="display:flex;gap:18px;align-items:center;margin-bottom:18px">
+          <div style="width:104px;height:128px;flex:none;border-radius:12px;background:#100808;border:1px solid rgba(255,255,255,.1);position:relative;overflow:hidden;display:flex;align-items:flex-end;justify-content:center">
+            <div style="position:absolute;width:36px;height:36px;border-radius:50%;background:#e8b48f;top:20px;left:50%;margin-left:-18px"></div>
+            <div style="position:absolute;width:18px;height:9px;border-radius:0 0 9px 9px;background:{{ accentColor }};top:18px;left:50%;margin-left:-9px"></div>
+            <div style="width:58px;height:70px;border-radius:16px 16px 6px 6px;background:{{ suitColor }};margin-bottom:6px;position:relative">
+              <div style="position:absolute;top:8px;left:50%;width:8px;height:46px;margin-left:-4px;background:{{ accentColor }};border-radius:4px"></div>
+            </div>
+          </div>
+          <div style="flex:1">
+            <div style="font-size:9px;font-weight:800;letter-spacing:.2em;color:#868E96;margin-bottom:7px">대피복 색상</div>
+            <div style="display:flex;gap:9px;margin-bottom:14px;flex-wrap:wrap">
+              <sc-for list="{{ suits }}" as="s" hint-placeholder-count="5">
+                <div onClick="{{ s.onClick }}" style="width:34px;height:34px;border-radius:50%;cursor:pointer;background:{{ s.bg }};box-shadow:{{ s.ring }}"></div>
+              </sc-for>
+            </div>
+            <div style="font-size:9px;font-weight:800;letter-spacing:.2em;color:#868E96;margin-bottom:7px">포인트 색상</div>
+            <div style="display:flex;gap:9px;flex-wrap:wrap">
+              <sc-for list="{{ accents }}" as="a" hint-placeholder-count="4">
+                <div onClick="{{ a.onClick }}" style="width:30px;height:30px;border-radius:50%;cursor:pointer;background:{{ a.bg }};box-shadow:{{ a.ring }}"></div>
+              </sc-for>
+            </div>
+          </div>
+        </div>
+
+        <input value="{{ playerName }}" onInput="{{ onName }}" placeholder="대원 이름 입력" maxlength="12" style="width:100%;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:10px;padding:11px 13px;color:#fff;font-family:inherit;font-size:14px;font-weight:600;margin-bottom:14px;outline:none">
+
+        <div onClick="{{ onStart }}" style="text-align:center;font-size:17px;font-weight:900;letter-spacing:.04em;color:#080000;background:linear-gradient(180deg,#ff8c50,#fd6724);border-radius:12px;padding:15px;cursor:pointer;box-shadow:0 8px 22px rgba(253,103,36,.45)">🚨 대피 시작</div>
+      </div>
+      </sc-if>
+
+      <!-- HOW -->
+      <sc-if value="{{ isTabHow }}" hint-placeholder-val="{{ false }}">
+      <div style="font-size:13.5px;line-height:1.85;color:#DEE2E6">
+        <div style="display:flex;gap:11px;margin-bottom:11px"><span style="font-family:'Oswald',sans-serif;font-weight:700;color:#fd6724;font-size:18px">01</span><span><b>가방 먼저.</b> 방에 떨어진 🎒 가방을 먼저 집어야 다른 물자를 담을 수 있습니다.</span></div>
+        <div style="display:flex;gap:11px;margin-bottom:11px"><span style="font-family:'Oswald',sans-serif;font-weight:700;color:#fd6724;font-size:18px">02</span><span><b>물자 수집.</b> 필수품(물·식량·손전등·구급상자)을 챙기고, 보너스 아이템은 점수가 됩니다.</span></div>
+        <div style="display:flex;gap:11px;margin-bottom:11px"><span style="font-family:'Oswald',sans-serif;font-weight:700;color:#fd6724;font-size:18px">03</span><span><b>문으로 탈출.</b> 방 문으로 나가 무너지는 도시를 가로질러 대피소를 찾으세요.</span></div>
+        <div style="display:flex;gap:11px;margin-bottom:11px"><span style="font-family:'Oswald',sans-serif;font-weight:700;color:#fd6724;font-size:18px">04</span><span><b>벙커 진입.</b> 화살표를 따라가 시간이 끝나기 전에 대피소 문이 닫히기 전에 들어가세요.</span></div>
+        <div style="margin-top:14px;padding:12px;background:rgba(255,255,255,.05);border-radius:10px;font-size:12.5px;color:#ADB5BD">
+          🖥️ <b style="color:#fff">PC</b> : 이동 WASD · 시점 마우스 · 행동 E / 클릭<br>
+          📱 <b style="color:#fff">모바일</b> : 왼쪽 조이스틱 이동 · 오른쪽 드래그 시점 · 행동 버튼
+        </div>
+      </div>
+      </sc-if>
+
+      <!-- SCORES -->
+      <sc-if value="{{ isTabScores }}" hint-placeholder-val="{{ false }}">
+      <div>
+        <sc-if value="{{ hasScores }}" hint-placeholder-val="{{ false }}">
+        <div>
+          <sc-for list="{{ scores }}" as="r" hint-placeholder-count="3">
+            <div style="display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:10px;background:{{ r.rowBg }};margin-bottom:6px">
+              <span style="font-family:'Oswald',sans-serif;font-weight:700;font-size:17px;color:{{ r.rankCol }};width:24px">{{ r.rank }}</span>
+              <span style="flex:1;font-size:13.5px;font-weight:700">{{ r.name }}</span>
+              <span style="font-size:11px;font-weight:900;color:{{ r.gradeCol }};border:1px solid {{ r.gradeCol }};border-radius:6px;padding:2px 7px">{{ r.grade }}</span>
+              <span style="font-family:'Oswald',sans-serif;font-weight:700;font-size:16px;width:54px;text-align:right">{{ r.score }}</span>
+            </div>
+          </sc-for>
+        </div>
+        </sc-if>
+        <sc-if value="{{ noScores }}" hint-placeholder-val="{{ true }}">
+        <div style="text-align:center;color:#868E96;font-size:13px;padding:30px 0">아직 기록이 없습니다.<br>첫 대피에 도전하세요.</div>
+        </sc-if>
+      </div>
+      </sc-if>
+
+    </div>
+  </div>
+  </sc-if>
+
+  <!-- ===== WON ===== -->
+  <sc-if value="{{ isWon }}" hint-placeholder-val="{{ false }}">
+  <div style="position:absolute;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 40%,rgba(12,166,120,.28),rgba(8,0,0,.92) 70%)">
+    <div style="width:380px;max-width:92vw;background:rgba(12,2,2,.82);backdrop-filter:blur(14px);border:1px solid rgba(12,166,120,.4);border-radius:20px;padding:28px;text-align:center;animation:fadein .4s">
+      <div style="font-size:11px;font-weight:800;letter-spacing:.3em;color:#0CA678">대피 완료 · SURVIVED</div>
+      <div style="font-family:'Oswald',sans-serif;font-weight:700;font-size:96px;line-height:1;margin:6px 0;color:{{ gradeCol }};text-shadow:0 0 30px {{ gradeGlow }}">{{ grade }}</div>
+      <div style="font-family:'Oswald',sans-serif;font-weight:700;font-size:38px;line-height:1">{{ finalScore }}<span style="font-size:14px;color:#868E96;font-family:'Noto Sans KR'"> 점</span></div>
+      <div style="font-size:13px;color:#ADB5BD;margin:8px 0 18px">{{ resultLine }}</div>
+      <sc-if value="{{ canSave }}" hint-placeholder-val="{{ true }}">
+      <div onClick="{{ onSave }}" style="font-size:13px;font-weight:800;color:#0CA678;border:1px solid rgba(12,166,120,.5);border-radius:10px;padding:11px;cursor:pointer;margin-bottom:9px">기록 저장하기</div>
+      </sc-if>
+      <sc-if value="{{ saved }}" hint-placeholder-val="{{ false }}">
+      <div style="font-size:12px;color:#0CA678;margin-bottom:9px">✓ 기록이 저장되었습니다</div>
+      </sc-if>
+      <div style="display:flex;gap:9px">
+        <div onClick="{{ onRestart }}" style="flex:1;font-size:14px;font-weight:900;color:#080000;background:linear-gradient(180deg,#ff8c50,#fd6724);border-radius:10px;padding:13px;cursor:pointer">다시 대피</div>
+        <div onClick="{{ onMenu }}" style="flex:1;font-size:14px;font-weight:800;color:#fff;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);border-radius:10px;padding:13px;cursor:pointer">메뉴</div>
+      </div>
+    </div>
+  </div>
+  </sc-if>
+
+  <!-- ===== LOST ===== -->
+  <sc-if value="{{ isLost }}" hint-placeholder-val="{{ false }}">
+  <div style="position:absolute;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:rgba(8,0,0,.92)">
+    <div style="width:380px;max-width:92vw;background:rgba(20,2,2,.85);backdrop-filter:blur(14px);border:1px solid rgba(224,49,49,.45);border-radius:20px;padding:28px;text-align:center;animation:fadein .5s">
+      <div style="font-size:54px">☢️</div>
+      <div style="font-family:'Oswald',sans-serif;font-weight:700;font-size:40px;line-height:1.05;color:#E03131;margin:6px 0;text-shadow:0 0 26px rgba(224,49,49,.7)">대피 실패</div>
+      <div style="font-size:13.5px;color:#ADB5BD;margin-bottom:20px">{{ resultLine }}</div>
+      <div style="display:flex;gap:9px">
+        <div onClick="{{ onRestart }}" style="flex:1;font-size:14px;font-weight:900;color:#080000;background:linear-gradient(180deg,#ff8c50,#fd6724);border-radius:10px;padding:13px;cursor:pointer">다시 시도</div>
+        <div onClick="{{ onMenu }}" style="flex:1;font-size:14px;font-weight:800;color:#fff;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);border-radius:10px;padding:13px;cursor:pointer">메뉴</div>
+      </div>
+    </div>
+  </div>
+  </sc-if>
+
+  <sc-if value="{{ flash }}" hint-placeholder-val="{{ false }}">
+  <div style="position:absolute;inset:0;z-index:70;background:#fff;pointer-events:none;animation:flashfade 1.1s ease-out forwards"></div>
+  </sc-if>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:&quot;100%&quot;,&quot;height&quot;:&quot;100%&quot;},&quot;startTime&quot;:{&quot;editor&quot;:&quot;int&quot;,&quot;default&quot;:90,&quot;tsType&quot;:&quot;number&quot;,&quot;min&quot;:30,&quot;max&quot;:120,&quot;step&quot;:5}}">
+class Component extends DCLogic {
+  constructor(p){
+    super(p);
+    this.mountRef = React.createRef();
+    this.knobRef = React.createRef();
+    const SUITS=['#fd6724','#0a69ba','#0CA678','#7048E8','#E03131'];
+    const ACCENTS=['#ffd43b','#fff','#212529','#ff8c50'];
+    this.SUITS=SUITS; this.ACCENTS=ACCENTS;
+    this.state={
+      screen:'menu', tab:'main', flash:false,
+      suitColor:SUITS[0], accentColor:ACCENTS[0],
+      playerName:'', saved:false,
+      timeText:'90', timeLow:false, phase:'room', hasBag:false,
+      score:0, prompt:'', promptType:'', isTown:false,
+      distText:'--', arrowRot:0, locked:false,
+      checklist:[], scores:[],
+      grade:'', finalScore:0, resultLine:''
+    };
+    this.isMobile = ('ontouchstart' in window) || navigator.maxTouchPoints>0;
+    this.g={ running:false, time:90, yaw:0, pitch:0, keys:{}, shakeImp:0,
+      pos:null, items:[], interactables:[], fx:[], buildings:[], family:[],
+      lastSec:-1, prevPrompt:'-', joy:{active:false,fx:0,fy:0}, look:{id:null,x:0,y:0},
+      bunkerPos:null, doorMesh:null, scene:null, ren:null, cam:null, raf:0 };
+  }
+
+  componentDidMount(){
+    try{ this.setState({scores:JSON.parse(localStorage.getItem('cm_evac_scores')||'[]')}); }catch(e){}
+  }
+  componentWillUnmount(){ this.g.running=false; cancelAnimationFrame(this.g.raf); this.stopSiren(); }
+
+  /* ---------- AUDIO ---------- */
+  ac(){ if(!this._ac){ try{ this._ac=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} } if(this._ac&&this._ac.state==='suspended')this._ac.resume(); return this._ac; }
+  startSiren(){ const ac=this.ac(); if(!ac)return; this.stopSiren();
+    const o=ac.createOscillator(), g=ac.createGain(), lfo=ac.createOscillator(), lg=ac.createGain();
+    o.type='sawtooth'; o.frequency.value=520; lfo.type='sine'; lfo.frequency.value=0.32; lg.gain.value=200;
+    lfo.connect(lg); lg.connect(o.frequency); g.gain.value=0.0; g.gain.linearRampToValueAtTime(0.06,ac.currentTime+1.2);
+    o.connect(g); g.connect(ac.destination); o.start(); lfo.start();
+    this._siren={o,g,lfo}; }
+  stopSiren(){ if(this._siren){ try{ const ac=this._ac; this._siren.g.gain.linearRampToValueAtTime(0,ac.currentTime+0.2); this._siren.o.stop(ac.currentTime+0.25); this._siren.lfo.stop(ac.currentTime+0.25);}catch(e){} this._siren=null; } }
+  blip(f,d,type){ const ac=this.ac(); if(!ac)return; const o=ac.createOscillator(),g=ac.createGain(); o.type=type||'square'; o.frequency.value=f; g.gain.value=0.0001; g.gain.exponentialRampToValueAtTime(0.18,ac.currentTime+0.01); g.gain.exponentialRampToValueAtTime(0.0001,ac.currentTime+(d||0.12)); o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime+(d||0.12)+0.02); }
+  boom(){ const ac=this.ac(); if(!ac)return; const o=ac.createOscillator(),g=ac.createGain(); o.type='sine'; o.frequency.setValueAtTime(160,ac.currentTime); o.frequency.exponentialRampToValueAtTime(28,ac.currentTime+1.1); g.gain.setValueAtTime(0.4,ac.currentTime); g.gain.exponentialRampToValueAtTime(0.0001,ac.currentTime+1.4); o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime+1.4); }
+
+  /* ---------- THREE SETUP ---------- */
+  initThree(){
+    const T=window.THREE; const mount=this.mountRef.current; if(!T||!mount||this.g.ren) return;
+    const w=mount.clientWidth||innerWidth, h=mount.clientHeight||innerHeight;
+    const ren=new T.WebGLRenderer({antialias:true}); ren.setPixelRatio(Math.min(2,devicePixelRatio||1)); ren.setSize(w,h);
+    ren.domElement.style.cssText='display:block;width:100%;height:100%'; mount.appendChild(ren.domElement);
+    const cam=new T.PerspectiveCamera(74,w/h,0.05,800); cam.rotation.order='YXZ';
+    this.g.ren=ren; this.g.cam=cam; this.g.ray=new T.Raycaster(); this.g.pos=new T.Vector3(0,1.62,0);
+    addEventListener('resize',()=>{ const W=mount.clientWidth,H=mount.clientHeight; cam.aspect=W/H; cam.updateProjectionMatrix(); ren.setSize(W,H); });
+    this.bindInput(ren.domElement);
+    const loop=()=>{ this.g.raf=requestAnimationFrame(loop); this.tick(); if(this.g.scene) ren.render(this.g.scene,cam); };
+    this.g.raf=requestAnimationFrame(loop);
+  }
+  bindInput(el){
+    const g=this.g;
+    addEventListener('keydown',e=>{ g.keys[e.code]=true; if(e.code==='KeyE'||e.code==='Space'){ this.interact(); } });
+    addEventListener('keyup',e=>{ g.keys[e.code]=false; });
+    if(!this.isMobile){
+      el.addEventListener('click',()=>{ if(this.state.screen==='playing'&&!this.state.locked){ el.requestPointerLock&&el.requestPointerLock(); } else if(this.state.locked){ this.interact(); } });
+      document.addEventListener('pointerlockchange',()=>{ const l=document.pointerLockElement===el; this.setState({locked:l}); });
+      document.addEventListener('mousemove',e=>{ if(document.pointerLockElement===el){ g.yaw-=e.movementX*0.0022; g.pitch=Math.max(-1.2,Math.min(1.2,g.pitch-e.movementY*0.0022)); } });
+    }
+    const baseX=()=>91, baseY=()=>el.clientHeight-91;
+    el.addEventListener('touchstart',e=>{ for(const t of e.changedTouches){ if(t.clientX<el.clientWidth*0.5 && !g.joy.active){ g.joy.active=true; g.joy.id=t.identifier; this.upJoy(t,baseX(),baseY()); } else if(g.look.id===null){ g.look.id=t.identifier; g.look.x=t.clientX; g.look.y=t.clientY; } } },{passive:false});
+    el.addEventListener('touchmove',e=>{ e.preventDefault(); for(const t of e.changedTouches){ if(t.identifier===g.joy.id){ this.upJoy(t,baseX(),baseY()); } else if(t.identifier===g.look.id){ g.yaw-=(t.clientX-g.look.x)*0.005; g.pitch=Math.max(-1.2,Math.min(1.2,g.pitch-(t.clientY-g.look.y)*0.005)); g.look.x=t.clientX; g.look.y=t.clientY; } } },{passive:false});
+    const end=e=>{ for(const t of e.changedTouches){ if(t.identifier===g.joy.id){ g.joy.active=false; g.joy.id=null; g.joy.fx=0; g.joy.fy=0; if(this.knobRef.current) this.knobRef.current.style.transform=''; } if(t.identifier===g.look.id){ g.look.id=null; } } };
+    el.addEventListener('touchend',end); el.addEventListener('touchcancel',end);
+  }
+  upJoy(t,cx,cy){ const g=this.g; let dx=t.clientX-cx, dy=t.clientY-cy; const len=Math.hypot(dx,dy),m=48; if(len>m){ dx*=m/len; dy*=m/len; } g.joy.fx=dx/m; g.joy.fy=dy/m; if(this.knobRef.current) this.knobRef.current.style.transform='translate('+dx+'px,'+dy+'px)'; }
+
+  /* ---------- BUILD HELPERS ---------- */
+  box(w,h,d,c,x,y,z,emis){ const T=window.THREE; const m=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshLambertMaterial({color:c,emissive:emis||0x000000})); m.position.set(x,y,z); this.g.scene.add(m); return m; }
+  cyl(r,h,c,x,y,z,emis){ const T=window.THREE; const m=new T.Mesh(new T.CylinderGeometry(r,r,h,16),new T.MeshLambertMaterial({color:c,emissive:emis||0x000000})); m.position.set(x,y,z); this.g.scene.add(m); return m; }
+  clearScene(){ const T=window.THREE; const s=this.g.scene; if(s){ while(s.children.length) s.remove(s.children[0]); } else { this.g.scene=new T.Scene(); } }
+
+  buildRoom(){
+    const T=window.THREE; this.clearScene(); const s=this.g.scene;
+    s.background=new T.Color(0x140606); s.fog=new T.FogExp2(0x160606,0.05);
+    s.add(new T.AmbientLight(0x55301c,0.85));
+    const rp=new T.PointLight(0xff3b1f,1.4,30); rp.position.set(0,3,0); s.add(rp); this.g.roomLight=rp;
+    const warm=new T.PointLight(0xffcaa0,0.5,18); warm.position.set(-3,2.6,-3); s.add(warm);
+    const RW=11, RD=9, RH=3.3;
+    this.box(RW,0.2,RD,0x241814,0,-0.1,0); // floor
+    this.box(RW,0.1,RD,0x130b0a,0,RH,0);   // ceiling
+    this.box(RW,RH,0.3,0x2c1d18,0,RH/2,-RD/2); // back
+    this.box(0.3,RH,RD,0x2c1d18,-RW/2,RH/2,0); // left
+    this.box(0.3,RH,RD,0x2c1d18,RW/2,RH/2,0);  // right
+    this.box(RW,RH,0.3,0x2c1d18,0,RH/2,RD/2);  // front (door wall)
+    // furniture
+    this.box(2.6,0.55,1.7,0x3a2a22,-3.3,0.28,-3); this.box(2.6,0.5,1.7,0x5a4135,-3.3,0.78,-3); // bed
+    this.box(1.9,0.85,0.85,0x2e2018,3.4,0.42,-3.2); // desk
+    this.box(1.2,2.2,0.6,0x241915,3.7,1.1,2.8); // wardrobe
+    this.box(2.4,1.4,0.4,0x2a1d17,-4.6,1.5,0.6); // shelf on left wall
+    // exit door
+    const door=this.box(1.5,2.5,0.16,0x6b4a2c,0,1.25,RD/2-0.06,0x140800); door.userData={type:'door'};
+    this.box(1.5,0.18,0.2,0xfd6724,0,2.55,RD/2-0.02,0xfd6724); // door sign glow
+    // items
+    const defs=[
+      {k:'bag',l:'가방',c:0xfd6724,e:0x351200,bonus:false,g:[ -3.3,1.15,-3, 0.32 ]},
+      {k:'water',l:'물',c:0x4dabf7,e:0x06243a,bonus:false,g:[ 3.4,0.96,-3.2, 0.2 ]},
+      {k:'food',l:'비상식량',c:0xffa94d,e:0x3a1c00,bonus:false,g:[ -4.6,2.3,0.6, 0.2 ]},
+      {k:'light',l:'손전등',c:0xffe066,e:0x3a3000,bonus:false,g:[ 3.0,0.9,2.4, 0.16 ]},
+      {k:'aid',l:'구급상자',c:0xffffff,e:0x3a0000,bonus:false,g:[ -4.6,1.05,0.6, 0.22 ]},
+      {k:'radio',l:'라디오',c:0x868e96,e:0x101010,bonus:true,g:[ 3.9,0.9,-3.0, 0.18 ]},
+      {k:'cash',l:'현금',c:0x51cf66,e:0x06280f,bonus:true,g:[ -2.6,0.86,-3.4, 0.16 ]},
+      {k:'phone',l:'휴대폰',c:0x7048e8,e:0x1a0a3a,bonus:true,g:[ 4.4,1.45,2.8, 0.14 ]},
+      {k:'photo',l:'가족사진',c:0xffd8a8,e:0x2a1500,bonus:true,g:[ -4.65,1.78,0.55, 0.16 ]}
+    ];
+    this.g.items=[]; this.g.interactables=[door];
+    for(const d of defs){ const T2=window.THREE; let mesh;
+      if(d.k==='bag'){ mesh=new T2.Mesh(new T2.BoxGeometry(0.5,0.55,0.32),new T2.MeshLambertMaterial({color:d.c,emissive:d.e})); }
+      else if(d.k==='water'){ mesh=new T2.Mesh(new T2.CylinderGeometry(d.g[3]*0.6,d.g[3]*0.6,d.g[3]*2.2,12),new T2.MeshLambertMaterial({color:d.c,emissive:d.e,transparent:true,opacity:0.9})); }
+      else { mesh=new T2.Mesh(new T2.BoxGeometry(d.g[3]*2,d.g[3]*1.6,d.g[3]*1.4),new T2.MeshLambertMaterial({color:d.c,emissive:d.e})); }
+      mesh.position.set(d.g[0],d.g[1],d.g[2]); mesh.userData={type:'item',item:null}; s.add(mesh);
+      const it={key:d.k,label:d.l,bonus:d.bonus,got:false,mesh:mesh,base:d.g[1]}; mesh.userData.item=it; this.g.items.push(it); this.g.interactables.push(mesh);
+    }
+    this.g.bounds={x:RW/2-0.5,z:RD/2-0.5};
+    this.g.pos.set(0,1.62,2.2); this.g.yaw=Math.PI; this.g.pitch=-0.05;
+    this.syncChecklist();
+  }
+
+  buildTown(){
+    const T=window.THREE; this.clearScene(); const s=this.g.scene;
+    s.background=new T.Color(0x2a0a06); s.fog=new T.Fog(0x2a0a06,12,150);
+    s.add(new T.AmbientLight(0x5a2a1a,0.9));
+    const sun=new T.DirectionalLight(0xff7a3c,0.85); sun.position.set(-40,60,30); s.add(sun);
+    const moon=new T.PointLight(0xff3b1f,1.0,120); moon.position.set(0,40,0); s.add(moon);
+    // ground
+    const gnd=new T.Mesh(new T.PlaneGeometry(320,320),new T.MeshLambertMaterial({color:0x1c1410})); gnd.rotation.x=-Math.PI/2; s.add(gnd);
+    // buildings on a grid with street gaps
+    this.g.buildings=[]; const cols=[-70,-46,-22,22,46,70], rows=[-70,-46,-22,22,46,70];
+    const palette=[0x2e2622,0x342824,0x261d1a,0x3a2c26];
+    for(const cx of cols){ for(const cz of rows){
+      const hw=8+Math.random()*3, hd=8+Math.random()*3, hgt=8+Math.random()*26;
+      const jx=cx+(Math.random()*4-2), jz=cz+(Math.random()*4-2);
+      const m=this.box(hw*2,hgt,hd*2,palette[(Math.random()*palette.length)|0],jx,hgt/2,jz);
+      // a few lit windows
+      if(Math.random()<0.7){ const wl=new T.Mesh(new T.PlaneGeometry(hw*1.4,hgt*0.7),new T.MeshBasicMaterial({color:0xff8c50,transparent:true,opacity:0.12})); wl.position.set(jx,hgt*0.5,jz+hd+0.05); s.add(wl); }
+      this.g.buildings.push({mesh:m,hw:hw,hd:hd,h:hgt,x:jx,z:jz,fall:0,down:false});
+    }}
+    // bunker
+    const bx=72,bz=72; this.g.bunkerPos=new T.Vector3(bx,0,bz);
+    this.box(16,5,16,0x4a4a4a,bx,2.5,bz,0x0a0a0a); // bunker body
+    this.box(10,0.6,10,0x5a5a5a,bx,5.3,bz); // roof
+    const door=this.box(5,4,0.6,0x2b2b2b,bx,2,bz-8,0x041a10); door.userData={type:'bunker'}; this.g.doorMesh=door;
+    this.box(5.4,0.5,1,0x0CA678,bx,4.2,bz-8,0x0CA678); // door header glow
+    // triangle shelter marker
+    const tri=new T.Mesh(new T.ConeGeometry(2.4,3,3),new T.MeshLambertMaterial({color:0x0CA678,emissive:0x064a34})); tri.position.set(bx,8,bz); s.add(tri); this.g.markTri=tri;
+    // beacon beam
+    const beam=new T.Mesh(new T.CylinderGeometry(0.6,0.6,60,8),new T.MeshBasicMaterial({color:0x0CA678,transparent:true,opacity:0.28})); beam.position.set(bx,30,bz); s.add(beam); this.g.beam=beam;
+    this.g.interactables=[door];
+    // family runners (player suit color)
+    const sc=parseInt(this.state.suitColor.slice(1),16);
+    this.g.family=[];
+    for(let i=0;i<5;i++){ const fx=-30+i*7+Math.random()*4, fz=-20+Math.random()*30;
+      const grp=new T.Group();
+      const body=new T.Mesh(new T.CylinderGeometry(0.45,0.55,1.5,10),new T.MeshLambertMaterial({color:sc})); body.position.y=0.9; grp.add(body);
+      const head=new T.Mesh(new T.SphereGeometry(0.42,12,12),new T.MeshLambertMaterial({color:0xe8b48f})); head.position.y=1.95; grp.add(head);
+      grp.position.set(fx,0,fz); s.add(grp); this.g.family.push({grp:grp,ph:Math.random()*6.28,speed:5+Math.random()*2});
+    }
+    this.g.bounds={x:150,z:150};
+    this.g.nextCollapse=1.6;
+    // spawn at edge facing bunker
+    this.g.pos.set(-20,1.62,-20); const dx=bx-(-20),dz=bz-(-20); this.g.yaw=Math.atan2(-dx,-dz); this.g.pitch=0;
+    this.setState({isTown:true});
+  }
+
+  /* ---------- INTERACT ---------- */
+  interact(){ if(!this.g.running) return; const T=window.THREE; const cam=this.g.cam; const r=this.g.ray;
+    r.setFromCamera({x:0,y:0},cam); const hits=r.intersectObjects(this.g.interactables,false);
+    if(!hits.length||hits[0].distance>3.6) return; const ud=hits[0].object.userData;
+    if(ud.type==='item'){ const it=ud.item;
+      if(it.key!=='bag' && !this.state.hasBag){ this.flashPrompt('먼저 가방을 챙기세요!','warn'); this.blip(180,0.12,'sawtooth'); return; }
+      it.got=true; this.g.scene.remove(it.mesh); this.g.interactables=this.g.interactables.filter(m=>m!==it.mesh);
+      this.blip(it.bonus?1320:880,0.12); if(it.key==='bag'){ this.setState({hasBag:true}); this.blip(660,0.18); }
+      this.bumpScore(it.bonus?80:120); this.syncChecklist();
+    } else if(ud.type==='door'){ if(!this.state.hasBag){ this.flashPrompt('가방 없이는 나갈 수 없습니다!','warn'); this.blip(180,0.12,'sawtooth'); return; } this.blip(440,0.2); if(document.pointerLockElement) document.exitPointerLock&&document.exitPointerLock(); this.setState({phase:'town'},()=>this.buildTown());
+    } else if(ud.type==='bunker'){ this.win(); }
+  }
+  flashPrompt(txt,type){ this._fpUntil=performance.now()+1100; this.setState({prompt:txt,promptType:type||''}); }
+
+  bumpScore(n){ this.setState(s=>({score:s.score+n})); }
+  syncChecklist(){ this.setState({checklist:this.g.items.map(it=>({key:it.key,label:it.label,bonus:it.bonus,got:it.got}))}); }
+
+  /* ---------- LOOP ---------- */
+  tick(){ const g=this.g; if(!g.cam) return; const now=performance.now(); const dt=Math.min(0.05,(now-(g.lt||now))/1000); g.lt=now;
+    // look
+    g.cam.rotation.y=g.yaw; g.cam.rotation.x=g.pitch;
+    // movement
+    if(g.running && g.bounds && g.pos){
+      const T=window.THREE; const fwd=new T.Vector3(); g.cam.getWorldDirection(fwd); fwd.y=0; if(fwd.lengthSq()>0)fwd.normalize();
+      const right=new T.Vector3().crossVectors(fwd,new T.Vector3(0,1,0)).normalize();
+      let mf=(g.keys.KeyW||g.keys.ArrowUp?1:0)-(g.keys.KeyS||g.keys.ArrowDown?1:0);
+      let ms=(g.keys.KeyD||g.keys.ArrowRight?1:0)-(g.keys.KeyA||g.keys.ArrowLeft?1:0);
+      if(g.joy.active){ mf+=-g.joy.fy; ms+=g.joy.fx; }
+      mf=Math.max(-1,Math.min(1,mf)); ms=Math.max(-1,Math.min(1,ms));
+      const sp=(g.keys.ShiftLeft?7.6:5.2)*(this.state.phase==='town'?1.25:1);
+      g.pos.addScaledVector(fwd,mf*sp*dt); g.pos.addScaledVector(right,ms*sp*dt);
+      g.pos.x=Math.max(-g.bounds.x,Math.min(g.bounds.x,g.pos.x)); g.pos.z=Math.max(-g.bounds.z,Math.min(g.bounds.z,g.pos.z));
+      // building collision
+      if(this.state.phase==='town'){ for(const b of g.buildings){ if(b.down)continue; const dx=g.pos.x-b.x, dz=g.pos.z-b.z; const ox=(b.hw+0.6)-Math.abs(dx), oz=(b.hd+0.6)-Math.abs(dz); if(ox>0&&oz>0){ if(ox<oz){ g.pos.x=b.x+Math.sign(dx)*(b.hw+0.6);}else{ g.pos.z=b.z+Math.sign(dz)*(b.hd+0.6);} } } }
+      // timer
+      g.time-=dt; if(g.time<0)g.time=0;
+      this.updateTown(dt);
+      this.checkEnd();
+    }
+    // shake
+    let sh=this.state.phase==='town'?0.012:0.006; const tl=g.time; if(tl<25)sh+=(25-tl)/25*0.05; sh+=g.shakeImp; g.shakeImp*=0.88;
+    g.cam.position.set(g.pos.x+(Math.random()-0.5)*sh, g.pos.y+(Math.random()-0.5)*sh, g.pos.z+(Math.random()-0.5)*sh);
+    g.cam.rotation.z=(Math.random()-0.5)*sh*0.4;
+    // item bob
+    for(const it of g.items){ if(!it.got&&it.mesh){ it.mesh.rotation.y+=dt*1.4; it.mesh.position.y=it.base+Math.sin(now/400+it.base)*0.06; } }
+    if(g.roomLight) g.roomLight.intensity=1.1+Math.sin(now/120)*0.5*Math.random();
+    // fx (dust)
+    for(let i=g.fx.length-1;i>=0;i--){ const f=g.fx[i]; f.life-=dt; const sc2=1+(1-f.life/f.max)*4; f.mesh.scale.setScalar(sc2); f.mesh.material.opacity=Math.max(0,f.life/f.max*0.5); if(f.life<=0){ g.scene.remove(f.mesh); g.fx.splice(i,1);} }
+    // HUD sync
+    this.syncHud();
+  }
+
+  updateTown(dt){ const g=this.g; if(this.state.phase!=='town'||!g.bunkerPos) return; const now=performance.now();
+    // family run toward bunker
+    for(const f of g.family){ const T=window.THREE; const d=new T.Vector3().subVectors(g.bunkerPos,f.grp.position); d.y=0; const dist=d.length(); if(dist>10){ d.normalize(); f.grp.position.addScaledVector(d,f.speed*dt); f.grp.rotation.y=Math.atan2(d.x,d.z); f.grp.position.y=Math.abs(Math.sin(now/120+f.ph))*0.18; } }
+    // collapse buildings
+    g.nextCollapse-=dt; if(g.nextCollapse<=0){ g.nextCollapse=1.4+Math.random()*2; const cands=g.buildings.filter(b=>!b.down); if(cands.length){ const b=cands[(Math.random()*cands.length)|0]; b.down=true; b.fall=1; g.shakeImp+=0.06; this.boom(); this.spawnDust(b.x,b.z); } }
+    for(const b of g.buildings){ if(b.down&&b.fall>0){ b.fall-=dt*0.7; const k=Math.max(0,b.fall); b.mesh.scale.y=0.06+k*0.94; b.mesh.position.y=(b.h/2)*b.mesh.scale.y; } }
+    // door close in final seconds
+    if(g.doorMesh){ const close=g.time<8?Math.max(0,g.time/8):1; g.doorMesh.position.y=2-(1-close)*1.9; }
+    if(g.markTri) g.markTri.rotation.y+=dt*1.5;
+    // win on proximity
+    const dxx=g.pos.x-g.bunkerPos.x, dzz=g.pos.z-g.bunkerPos.z; if(Math.hypot(dxx,dzz)<7 && g.time>0.4){ this.win(); }
+  }
+  spawnDust(x,z){ const T=window.THREE; const m=new T.Mesh(new T.SphereGeometry(2,8,8),new T.MeshBasicMaterial({color:0x6b5a50,transparent:true,opacity:0.5})); m.position.set(x,3,z); this.g.scene.add(m); this.g.fx.push({mesh:m,life:1.2,max:1.2}); }
+
+  checkEnd(){ if(!this.g.running) return; if(this.g.time<=0){ this.lose(); } }
+
+  syncHud(){ const g=this.g; const sec=Math.ceil(g.time); const patch={};
+    if(sec!==g.lastSec){ g.lastSec=sec; patch.timeText=String(sec); patch.timeLow=sec<=15;
+      if(this.state.phase==='town'&&g.bunkerPos){ const d=Math.hypot(g.pos.x-g.bunkerPos.x,g.pos.z-g.bunkerPos.z); patch.distText=Math.max(0,Math.round(d))+'m';
+        const T=window.THREE; const fwd=new T.Vector3(); g.cam.getWorldDirection(fwd); fwd.y=0; fwd.normalize(); const to=new T.Vector3(g.bunkerPos.x-g.pos.x,0,g.bunkerPos.z-g.pos.z).normalize(); const ang=Math.atan2(fwd.x*to.z-fwd.z*to.x, fwd.x*to.x+fwd.z*to.z); patch.arrowRot=Math.round(-ang*180/Math.PI); }
+    }
+    // prompt via raycast (light)
+    if(g.running && g.cam){ const r=g.ray; r.setFromCamera({x:0,y:0},g.cam); const hits=r.intersectObjects(g.interactables,false); let p='',ty=''; if(hits.length&&hits[0].distance<3.6){ const ud=hits[0].object.userData; if(ud.type==='item'){ p=(ud.item.key==='bag'?'가방 줍기':ud.item.label+' 담기'); ty=ud.item.bonus?'bonus':''; } else if(ud.type==='door'){ p='문으로 나가기'; } else if(ud.type==='bunker'){ p='대피소 진입'; ty='safe'; } }
+      if(this._fpUntil&&performance.now()<this._fpUntil){ /* keep flash prompt */ }
+      else if(p!==g.prevPrompt){ g.prevPrompt=p; patch.prompt=p; patch.promptType=ty; }
+    }
+    if(Object.keys(patch).length) this.setState(patch);
+  }
+
+  /* ---------- FLOW ---------- */
+  startGame(){ const T=(this.props&&this.props.startTime)||90; this.ac();
+    this.setState({screen:'playing',phase:'room',hasBag:false,score:0,prompt:'',isTown:false,distText:'--',arrowRot:0,saved:false,timeText:String(T)});
+    this.g.running=false; this.g.time=T; this.g.lastSec=-1; this.g.prevPrompt='-'; this.g.shakeImp=0; this.g.fx=[];
+    if(!this.g.ren) this.initThree(); this.buildRoom(); this.startSiren(); this.g.running=true;
+  }
+  win(){ if(!this.g.running) return; this.g.running=false; this.stopSiren(); this.blip(660,0.16); setTimeout(()=>{this.blip(880,0.16);},130); setTimeout(()=>{this.blip(1180,0.3);},260);
+    if(document.pointerLockElement) document.exitPointerLock&&document.exitPointerLock();
+    const req=this.g.items.filter(i=>!i.bonus), bon=this.g.items.filter(i=>i.bonus);
+    const rg=req.filter(i=>i.got).length, bg=bon.filter(i=>i.got).length, tl=Math.ceil(this.g.time);
+    const score=tl*8+rg*120+bg*80; let grade='C';
+    if(rg>=4&&bg>=3&&tl>20)grade='S'; else if(rg>=4||(rg>=3&&bg>=2))grade='A'; else if(rg>=2)grade='B';
+    const line='필수품 '+rg+'/'+req.length+' · 보너스 '+bg+'/'+bon.length+' · 잔여 '+tl+'초';
+    this.setState({screen:'won',grade:grade,finalScore:score,resultLine:line,saved:false});
+  }
+  lose(){ if(!this.g.running) return; this.g.running=false; this.stopSiren(); this.boom(); this.g.shakeImp+=0.3;
+    if(document.pointerLockElement) document.exitPointerLock&&document.exitPointerLock();
+    this.setState({flash:true,screen:'lost',resultLine:this.state.phase==='town'?'대피소 문이 닫혔습니다. 한 발 늦었습니다.':'방을 빠져나오지 못했습니다.'});
+    setTimeout(()=>this.setState({flash:false}),1100);
+  }
+  saveScore(){ if(this.state.saved) return; const list=this.state.scores.slice(); list.push({name:(this.state.playerName||'대원').slice(0,12),score:this.state.finalScore,grade:this.state.grade}); list.sort((a,b)=>b.score-a.score); const top=list.slice(0,8); try{localStorage.setItem('cm_evac_scores',JSON.stringify(top));}catch(e){} this.setState({scores:top,saved:true}); }
+
+  /* ---------- RENDER VALUES ---------- */
+  renderVals(){ const st=this.state; const screen=st.screen;
+    const sel=(c)=> c===st.suitColor?'0 0 0 3px #fff':'0 0 0 1px rgba(255,255,255,.25)';
+    const selA=(c)=> c===st.accentColor?'0 0 0 3px #fff':'0 0 0 1px rgba(255,255,255,.25)';
+    const suits=this.SUITS.map(c=>({bg:c,ring:sel(c),onClick:()=>this.setState({suitColor:c})}));
+    const accents=this.ACCENTS.map(c=>({bg:c,ring:selA(c),onClick:()=>this.setState({accentColor:c})}));
+    const tcol=(g)=>g==='S'?'#fd6724':g==='A'?'#0CA678':g==='B'?'#4dabf7':'#868E96';
+    const checklist=(st.checklist||[]).map(c=>({label:c.label,isBonus:c.bonus,mark:c.got?'✓':'○',col:c.got?(c.bonus?'#7048e8':'#0CA678'):'#5a4a44',tcol:c.got?'#fff':'#868E96'}));
+    const scores=(st.scores||[]).map((r,i)=>({rank:String(i+1),name:r.name,grade:r.grade,score:String(r.score),rankCol:i===0?'#fd6724':'#868E96',gradeCol:tcol(r.grade),rowBg:i===0?'rgba(253,103,36,.12)':'rgba(255,255,255,.04)'}));
+    const pType=st.promptType;
+    return {
+      mountRef:this.mountRef, knobRef:this.knobRef, isMobile:this.isMobile,
+      isMenu:screen==='menu', isPlaying:screen==='playing', isWon:screen==='won', isLost:screen==='lost', flash:st.flash,
+      isTabMain:st.tab==='main', isTabHow:st.tab==='how', isTabScores:st.tab==='scores',
+      tabMainBg:st.tab==='main'?'#fd6724':'transparent', tabMainCol:st.tab==='main'?'#080000':'#ADB5BD',
+      tabHowBg:st.tab==='how'?'#fd6724':'transparent', tabHowCol:st.tab==='how'?'#080000':'#ADB5BD',
+      tabScoresBg:st.tab==='scores'?'#fd6724':'transparent', tabScoresCol:st.tab==='scores'?'#080000':'#ADB5BD',
+      suitColor:st.suitColor, accentColor:st.accentColor, suits, accents,
+      playerName:st.playerName, startTimeText:String((this.props&&this.props.startTime)||90),
+      checklist, scores, hasScores:scores.length>0, noScores:scores.length===0,
+      timeText:st.timeText, timeColor:st.timeLow?'#E03131':'#fff', timeGlow:st.timeLow?'rgba(224,49,49,.8)':'rgba(253,103,36,.5)',
+      ticker:'[속보] 핵 공격 경보 발령 — 즉시 인근 민방위 대피소로 이동하십시오 · 침착하게 대피하십시오 ·',
+      scoreText:String(st.score),
+      hasBag:st.hasBag, bagLabel:st.hasBag?'가방 확보':'가방 필요', bagBg:st.hasBag?'rgba(12,166,120,.18)':'rgba(224,49,49,.18)', bagBorder:st.hasBag?'rgba(12,166,120,.5)':'rgba(224,49,49,.5)', bagText:st.hasBag?'#0CA678':'#E03131',
+      isTown:st.isTown, distText:st.distText, arrowRot:st.arrowRot,
+      hasPrompt:!!st.prompt, prompt:st.prompt, actKey:this.isMobile?'TAP':'E', promptColor:pType==='warn'?'#E03131':pType==='safe'?'#0CA678':pType==='bonus'?'#b39bff':'#fff',
+      showLockHint:screen==='playing'&&!this.isMobile&&!st.locked,
+      grade:st.grade, gradeCol:tcol(st.grade), gradeGlow:st.grade==='S'?'rgba(253,103,36,.8)':'rgba(12,166,120,.7)', finalScore:String(st.finalScore), resultLine:st.resultLine, canSave:!st.saved, saved:st.saved,
+      onStart:()=>this.startGame(), onAction:()=>this.interact(), onRestart:()=>this.startGame(), onMenu:()=>this.setState({screen:'menu',isTown:false}),
+      onTabMain:()=>this.setState({tab:'main'}), onTabHow:()=>this.setState({tab:'how'}), onTabScores:()=>this.setState({tab:'scores'}),
+      onName:(e)=>this.setState({playerName:e.target.value}), onSave:()=>this.saveScore()
+    };
+  }
+}
+</script>
+</body>
+</html>

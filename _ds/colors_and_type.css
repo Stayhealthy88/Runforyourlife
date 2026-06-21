@@ -1,0 +1,206 @@
+/*
+ * CoverMe Design System — Color & Type Tokens
+ * App brand source of truth (mobile app, normal + emergency + developer modes)
+ *
+ * Fonts:
+ *  - Noto Sans KR — primary UI typeface (400–900)
+ *  - Oswald — emphasis numerals (countdowns, invite codes) (600–700)
+ */
+
+@import url("https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800;900&family=Oswald:wght@600;700&display=swap");
+
+:root {
+  /* ---------- BRAND / PRIMARY (Orange) ---------- */
+  --cm-primary:        #fd6724;  /* main action, brand identity */
+  --cm-primary-hover:  #ff8c50;  /* hover, lighter tone */
+  --cm-primary-active: #c94d0f;  /* active state, news ticker bg */
+
+  /* ---------- SEMANTIC ACCENTS ---------- */
+  --cm-emergency: #E03131;  /* red — emergency mode only */
+  --cm-info:      #0a69ba;  /* blue — AI chat, user location marker */
+  --cm-dev:       #7048E8;  /* purple — developer mode, AI FAB */
+  --cm-warning:   #E67700;  /* amber — warning level */
+  --cm-safe:      #0CA678;  /* cyan/green — safe state */
+
+  /* ---------- TEXT ---------- */
+  --cm-text:        #212529;  /* primary text */
+  --cm-text-sub:    #868E96;  /* secondary text */
+  --cm-text-hint:   #ADB5BD;  /* hint / placeholder text */
+  --cm-text-on-dark:#FFFFFF;
+  --cm-text-on-primary: #FFFFFF;
+
+  /* ---------- SURFACES (light / normal mode) ---------- */
+  --cm-bg:        #FFFFFF;
+  --cm-bg-alt:    #F8F9FA;
+  --cm-bg-muted:  #F1F3F5;
+  --cm-border:    #E9ECEF;
+  --cm-border-strong: #DEE2E6;
+
+  /* ---------- SURFACES (dark / emergency mode) ---------- */
+  --cm-emergency-bg:    #080000; /* near-black emergency canvas */
+  --cm-emergency-bg-2:  #170707;
+  --cm-emergency-glass: rgba(255, 255, 255, 0.06);
+  --cm-emergency-glass-border: rgba(255, 255, 255, 0.14);
+  --cm-scanline:        rgba(255, 255, 255, 0.04);
+
+  /* ---------- BRAND THEME (defined but rarely surfaced) ---------- */
+  --cm-theme-green: #0E5A3C;
+
+  /* ---------- LAYOUT ---------- */
+  --cm-news-ticker-h: 32px;
+  --cm-header-h:      52px;
+  --cm-statusbar-h:   36px;
+  --cm-sidebar-w:     380px;
+
+  /* ---------- RADII ---------- */
+  --cm-radius-xs: 4px;
+  --cm-radius-sm: 8px;
+  --cm-radius-md: 12px;
+  --cm-radius-lg: 16px;
+  --cm-radius-xl: 20px;
+  --cm-radius-pill: 999px;
+
+  /* ---------- SHADOWS / ELEVATION ---------- */
+  --cm-shadow-sm: 0 1px 2px rgba(0,0,0,0.06), 0 1px 3px rgba(0,0,0,0.04);
+  --cm-shadow-md: 0 4px 12px rgba(0,0,0,0.08), 0 2px 4px rgba(0,0,0,0.04);
+  --cm-shadow-lg: 0 16px 40px rgba(0,0,0,0.12), 0 4px 12px rgba(0,0,0,0.06);
+  --cm-shadow-primary: 0 8px 24px rgba(253, 103, 36, 0.32);
+  --cm-shadow-emergency: 0 0 32px rgba(224, 49, 49, 0.45);
+  --cm-glow-emergency:   0 0 0 0 rgba(224, 49, 49, 0.6);
+
+  /* ---------- SPACING (4px grid) ---------- */
+  --cm-space-1: 4px;
+  --cm-space-2: 8px;
+  --cm-space-3: 12px;
+  --cm-space-4: 16px;
+  --cm-space-5: 20px;
+  --cm-space-6: 24px;
+  --cm-space-8: 32px;
+  --cm-space-10: 40px;
+  --cm-space-12: 48px;
+  --cm-space-16: 64px;
+
+  /* ---------- MOTION ---------- */
+  --cm-ease-snap: cubic-bezier(0.32, 0.72, 0, 1);
+  --cm-dur-fast: 160ms;
+  --cm-dur-base: 240ms;
+  --cm-dur-slow: 420ms;
+
+  /* ---------- TYPOGRAPHY: FAMILIES ---------- */
+  --cm-font-sans: "Noto Sans KR", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo",
+                  "Malgun Gothic", system-ui, sans-serif;
+  --cm-font-display: "Oswald", "Noto Sans KR", sans-serif;
+  --cm-font-mono: ui-monospace, SFMono-Regular, Menlo, "JetBrains Mono", monospace;
+
+  /* ---------- TYPOGRAPHY: WEIGHTS ---------- */
+  --cm-fw-regular: 400;
+  --cm-fw-medium:  500;
+  --cm-fw-semibold:600;
+  --cm-fw-bold:    700;
+  --cm-fw-extra:   800;
+  --cm-fw-black:   900;
+
+  /* ---------- TYPOGRAPHY: SCALE ---------- */
+  --cm-fs-display:  86px; /* emergency countdown (Oswald) */
+  --cm-fs-h1:       32px;
+  --cm-fs-h2:       24px;
+  --cm-fs-h3:       20px;
+  --cm-fs-title:    18px;
+  --cm-fs-body:     15px;
+  --cm-fs-body-sm:  14px;
+  --cm-fs-caption:  12px;
+  --cm-fs-micro:    11px;
+
+  --cm-lh-tight:   1.2;
+  --cm-lh-normal:  1.45;
+  --cm-lh-relaxed: 1.6;
+}
+
+/* ============================================================
+ * SEMANTIC TYPE STYLES — apply via class
+ * ============================================================ */
+.cm-display, .cm-countdown {
+  font-family: var(--cm-font-display);
+  font-weight: var(--cm-fw-bold);
+  font-size: var(--cm-fs-display);
+  line-height: var(--cm-lh-tight);
+  letter-spacing: 0.01em;
+  font-variant-numeric: tabular-nums;
+}
+.cm-h1 {
+  font-family: var(--cm-font-sans);
+  font-weight: var(--cm-fw-extra);
+  font-size: var(--cm-fs-h1);
+  line-height: var(--cm-lh-tight);
+  letter-spacing: -0.02em;
+  color: var(--cm-text);
+}
+.cm-h2 {
+  font-family: var(--cm-font-sans);
+  font-weight: var(--cm-fw-bold);
+  font-size: var(--cm-fs-h2);
+  line-height: var(--cm-lh-tight);
+  letter-spacing: -0.01em;
+  color: var(--cm-text);
+}
+.cm-h3 {
+  font-family: var(--cm-font-sans);
+  font-weight: var(--cm-fw-bold);
+  font-size: var(--cm-fs-h3);
+  line-height: var(--cm-lh-tight);
+  color: var(--cm-text);
+}
+.cm-title {
+  font-family: var(--cm-font-sans);
+  font-weight: var(--cm-fw-semibold);
+  font-size: var(--cm-fs-title);
+  line-height: var(--cm-lh-normal);
+  color: var(--cm-text);
+}
+.cm-body {
+  font-family: var(--cm-font-sans);
+  font-weight: var(--cm-fw-regular);
+  font-size: var(--cm-fs-body);
+  line-height: var(--cm-lh-relaxed);
+  color: var(--cm-text);
+}
+.cm-body-sub {
+  font-family: var(--cm-font-sans);
+  font-weight: var(--cm-fw-regular);
+  font-size: var(--cm-fs-body-sm);
+  line-height: var(--cm-lh-relaxed);
+  color: var(--cm-text-sub);
+}
+.cm-caption {
+  font-family: var(--cm-font-sans);
+  font-weight: var(--cm-fw-medium);
+  font-size: var(--cm-fs-caption);
+  line-height: var(--cm-lh-normal);
+  color: var(--cm-text-sub);
+  letter-spacing: 0.01em;
+}
+.cm-micro-label {
+  font-family: var(--cm-font-sans);
+  font-weight: var(--cm-fw-bold);
+  font-size: var(--cm-fs-micro);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--cm-text-sub);
+}
+.cm-numeric {
+  font-family: var(--cm-font-display);
+  font-weight: var(--cm-fw-bold);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ============================================================
+ * EMERGENCY-MODE TEXT INVERTERS
+ * ============================================================ */
+.cm-on-dark .cm-h1,
+.cm-on-dark .cm-h2,
+.cm-on-dark .cm-h3,
+.cm-on-dark .cm-title,
+.cm-on-dark .cm-body { color: var(--cm-text-on-dark); }
+.cm-on-dark .cm-body-sub,
+.cm-on-dark .cm-caption { color: rgba(255,255,255,0.72); }
+.cm-on-dark .cm-micro-label { color: rgba(255,255,255,0.6); }
